@@ -20,4 +20,4 @@ const idSchema = `{"type":"object","properties":{"id":{"type":"string"}},"requir
 
 const waitSchema = `{"type":"object","properties":{"id":{"type":"string"},"after_warning":{"type":"boolean","default":false,"description":"Acknowledge the current warning and keep waiting for completion or a fresh stall episode."}},"required":["id"],"additionalProperties":false}`
 
-const instructions = "Use run for long commands when there is no independent work, or start once, do other work, then wait once. Wait blocks until completion or a suspected stall: do not loop over inspect, sleep, log reads or CPU checks. Internal monitoring consumes no model calls. Reuse stable job IDs after uncertain submission. Cancelling a tool request only detaches the wait; cancel explicitly terminates the job tree. A suspected stall is evidence to investigate, not proof of deadlock. Set Codex tool_timeout_sec above the longest expected wait."
+const instructions = "Use run, or start then wait after independent work. Never poll. Cancelling a wait leaves the job running."

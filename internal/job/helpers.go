@@ -1,12 +1,13 @@
 package job
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/json"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 )
 
 func DefaultRoot() (string, error) {
@@ -73,52 +74,30 @@ func terminal(state string) bool {
 	return state != "starting" && state != "running"
 }
 
-func diagnostics(path string) []string {
-	file, err := os.Open(path)
-	if err != nil {
-		return nil
-	}
-
-	defer file.Close()
-	info, err := file.Stat()
-	if err != nil {
-		return nil
-	}
-
-	if info.Size() > 64*1024 {
-		_, _ = file.Seek(-64*1024, io.SeekEnd)
-	}
-
-	data, err := io.ReadAll(io.LimitReader(file, 64*1024))
-	if err != nil {
-		return nil
-	}
-
-	lines := strings.Split(strings.ToValidUTF8(string(data), "�"), "\n")
-	result := make([]string, 0, 12)
-	for _, line := range lines {
-		lower := strings.ToLower(line)
-		if strings.Contains(lower, "error") || strings.Contains(lower, "fatal") ||
-			strings.Contains(lower, "failed") {
-			result = append(result, boundedLine(line))
-		}
-	}
-	if len(result) == 0 {
-		for _, line := range lines[max(0, len(lines)-8):] {
-			if line != "" {
-				result = append(result, boundedLine(line))
-			}
-		}
-	}
-
-	return result[max(0, len(result)-12):]
+func isDiagnostic(line string) bool {
+	lower := strings.ToLower(line)
+	return strings.Contains(lower, "error:") || strings.Contains(lower, " error ") ||
+		strings.HasPrefix(lower, "error ") || strings.Contains(lower, "fatal ") ||
+		strings.Contains(lower, "fatal:") || strings.Contains(lower, "failed") ||
+		strings.Contains(lower, "undefined reference") ||
+		strings.Contains(lower, "unresolved external")
 }
 
-func boundedLine(line string) string {
-	runes := []rune(strings.TrimSuffix(line, "\r"))
-	if len(runes) > 500 {
-		return string(runes[:500]) + "…"
+func boundedLine(data []byte) string {
+	data = bytes.TrimRight(data, "\r\n")
+	const limit = 500
+	if len(data) <= limit {
+		return string(data)
 	}
 
-	return string(runes)
+	end := 0
+	for count := 0; count < limit && end < len(data); count++ {
+		_, size := utf8.DecodeRune(data[end:])
+		end += size
+	}
+	if end < len(data) {
+		return string(data[:end]) + "…"
+	}
+
+	return string(data)
 }

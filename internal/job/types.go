@@ -57,12 +57,13 @@ type worker struct {
 }
 
 type logWriter struct {
-	mu      sync.Mutex
-	file    *os.File
-	path    string
-	size    int64
-	total   int64
-	rotated bool
+	mu          sync.Mutex
+	file        *os.File
+	path        string
+	size        int64
+	total       int64
+	rotated     bool
+	diagnostics []string
 }
 
 type completion struct {

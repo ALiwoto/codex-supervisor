@@ -1,8 +1,57 @@
 package job
 
 import (
+	"bufio"
+	"io"
 	"os"
+	"slices"
 )
+
+func (writer *logWriter) capture(output io.Reader) error {
+	// Keep early errors even if parallel build output rotates them out of the log.
+	reader := bufio.NewReaderSize(io.TeeReader(output, writer), 32*1024)
+	var firstErrors []string
+	var tail []string
+	var err error
+	for err == nil {
+		var data []byte
+		data, err = reader.ReadSlice('\n')
+		line := boundedLine(data)
+		// The full line goes to disk. Only its prefix belongs in the receipt.
+		for err == bufio.ErrBufferFull {
+			_, err = reader.ReadSlice('\n')
+		}
+
+		if line == "" {
+			continue
+		}
+
+		if len(firstErrors) < 4 && isDiagnostic(line) && !slices.Contains(firstErrors, line) {
+			firstErrors = append(firstErrors, line)
+		}
+
+		if len(tail) == 8 {
+			tail = slices.Delete(tail, 0, 1)
+		}
+		tail = append(tail, line)
+	}
+
+	writer.diagnostics = firstErrors
+	if len(firstErrors) > 0 && len(tail) > 4 {
+		tail = tail[len(tail)-4:]
+	}
+
+	for _, line := range tail {
+		if !slices.Contains(writer.diagnostics, line) {
+			writer.diagnostics = append(writer.diagnostics, line)
+		}
+	}
+	if err == io.EOF {
+		return nil
+	}
+
+	return err
+}
 
 func (writer *logWriter) Write(data []byte) (int, error) {
 	writer.mu.Lock()

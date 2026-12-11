@@ -1,4 +1,5 @@
 /.local-tmp/
+/.local-build/
 /.local-private/
 /codex-supervisor
 /codex-supervisor.exe

@@ -119,11 +119,18 @@ func (manager Manager) Start(ctx context.Context, request Request) (Snapshot, er
 
 	defer workerLog.Close()
 	command := exec.Command(executable, "worker", "--root", manager.Root, "--id", request.ID)
+	// Worker startup must not depend on the MCP client's project directory.
+	command.Dir = directory
 	command.Stdout = workerLog
 	command.Stderr = workerLog
 	processTree.Detach(command)
 	if err = command.Start(); err != nil {
-		return Snapshot{}, err
+		return Snapshot{}, fmt.Errorf(
+			"start worker for job %s in %q: %w",
+			request.ID,
+			directory,
+			err,
+		)
 	}
 
 	_ = command.Process.Release()

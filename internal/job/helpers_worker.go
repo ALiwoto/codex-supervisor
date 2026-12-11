@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"os"
@@ -131,8 +130,7 @@ func RunWorker(manager Manager, id string) error {
 	}()
 	logDone := make(chan error, 1)
 	go func() {
-		_, copyError := io.Copy(writer, readPipe)
-		logDone <- copyError
+		logDone <- writer.capture(readPipe)
 	}()
 	finished := make(chan completion, 1)
 	go func() {
@@ -157,7 +155,7 @@ func RunWorker(manager Manager, id string) error {
 	}
 
 	if result.state != "succeeded" {
-		current.snapshot.Diagnostics = diagnostics(writer.path)
+		current.snapshot.Diagnostics = writer.diagnostics
 	}
 	err = writeJSON(filepath.Join(directory, "status.json"), current.snapshot)
 	close(current.changed)
